@@ -1,0 +1,6 @@
+# Add project specific R8 rules here.
+
+-keep class com.fsp.trut.shizuku.UserService { *; }
+-keep class com.fsp.trut.IUserService** { *; }
+-keep interface com.fsp.trut.IUserService** { *; }
+-keep class rikka.shizuku.** { *; }
