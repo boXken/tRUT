@@ -41,7 +41,22 @@ data class MainUiState(
     val binaryDeploymentState: BinaryDeploymentStatus = BinaryDeploymentStatus.NotDeployed,
     val isExecuting: Boolean = false,
     val isDebugEnabled: Boolean = false,
+    val isDetachedMode: Boolean = false,
     val logs: List<String> = emptyList(),
+    val kernelRelease: String = "unknown",
+    val selectedProfile: String = "auto",
+)
+
+private data class DeviceInfo(
+    val kernelRelease: String = "unknown",
+    val profile: String = "auto",
+)
+
+private data class ExtraUiState(
+    val debug: Boolean,
+    val detached: Boolean,
+    val logs: List<String>,
+    val info: DeviceInfo,
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -61,23 +76,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _isDebugEnabled = MutableStateFlow(false)
     val isDebugEnabled: StateFlow<Boolean> = _isDebugEnabled.asStateFlow()
 
+    private val _isDetachedMode = MutableStateFlow(false)
+    val isDetachedMode: StateFlow<Boolean> = _isDetachedMode.asStateFlow()
+
     private val _logs = MutableStateFlow<List<String>>(emptyList())
     val logs: StateFlow<List<String>> = _logs.asStateFlow()
+
+    private val _deviceInfo = MutableStateFlow(DeviceInfo())
 
     val uiState: StateFlow<MainUiState> = combine(
         combine(shizukuPermissionState, isUserServiceBound) { perm, bound -> perm to bound },
         binaryDeploymentState,
         isExecuting,
-        isDebugEnabled,
-        logs
-    ) { (permState, boundState), deployState, executing, debugEnabled, logList ->
+        combine(isDebugEnabled, isDetachedMode, logs, _deviceInfo) { debug, detached, logList, info ->
+            ExtraUiState(debug, detached, logList, info)
+        }
+    ) { (permState, boundState), deployState, executing, extra ->
         MainUiState(
             shizukuPermissionState = permState,
             isUserServiceBound = boundState,
             binaryDeploymentState = deployState,
             isExecuting = executing,
-            isDebugEnabled = debugEnabled,
-            logs = logList,
+            isDebugEnabled = extra.debug,
+            isDetachedMode = extra.detached,
+            logs = extra.logs,
+            kernelRelease = extra.info.kernelRelease,
+            selectedProfile = extra.info.profile,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -138,6 +162,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         addLog("Debug mode toggled to ${_isDebugEnabled.value}")
     }
 
+    fun toggleDetachedMode() {
+        _isDetachedMode.update { !it }
+        val modeStr = if (_isDetachedMode.value) "Detached (Background nohup)" else "Attached (Live Terminal Console)"
+        addLog("Start mode toggled to $modeStr")
+    }
+
     fun updateShizukuPermissionState() {
         val newState = when {
             !ShizukuManager.isShizukuAvailable() -> ShizukuPermissionStatus.NOT_AVAILABLE
@@ -164,7 +194,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         viewModelScope.launch {
-            val exists = BinaryDeployer.isFpsBinaryDeployed()
+            val selection = BinaryDeployer.selectBinaryForDevice()
+            if (selection != null) {
+                _deviceInfo.value = DeviceInfo(selection.kernelRelease, selection.profileLabel)
+            }
+            val exists = if (selection != null) {
+                BinaryDeployer.isBinaryDeployed(selection.destPath)
+            } else {
+                false
+            }
             if (exists) {
                 _binaryDeploymentState.value = BinaryDeploymentStatus.Deployed
             } else {
@@ -205,6 +243,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 ShellExecutionManager.prepareBinaryAndRunTarget(context).collect { logLine ->
                     addLog(logLine)
                 }
+                BinaryDeployer.lastSelection?.let {
+                    _deviceInfo.value = DeviceInfo(it.kernelRelease, it.profileLabel)
+                }
                 checkBinaryStatus()
             } catch (e: Exception) {
                 Log.e("MainViewModel", "Error running prepare binary and target", e)
@@ -216,30 +257,39 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun runStartFakeDetached() {
+    fun runStartFake(context: Context = getApplication()) {
         if (_isExecuting.value) {
             addLog("[WARN] Process execution already in progress.")
             return
         }
 
+        val isDetached = _isDetachedMode.value
         viewModelScope.launch {
             _isExecuting.value = true
-            addLog("Triggered start fake detached process (/data/local/tmp/fps fake)...")
+            val modeLabel = if (isDetached) "detached (nohup)" else "attached (live terminal)"
+            addLog("Triggered start fake process ($modeLabel)...")
 
             try {
-                ShellExecutionManager.runStartFakeDetached().collect { logLine ->
+                ShellExecutionManager.runStartFake(context, isDetached).collect { logLine ->
                     addLog(logLine)
                 }
+                BinaryDeployer.lastSelection?.let {
+                    _deviceInfo.value = DeviceInfo(it.kernelRelease, it.profileLabel)
+                }
             } catch (e: Exception) {
-                Log.e("MainViewModel", "Error running fake detached process", e)
-                addLog("[ERROR] Failed to run fake detached: ${e.message}")
+                Log.e("MainViewModel", "Error running fake process", e)
+                addLog("[ERROR] Failed to run fake process: ${e.message}")
             } finally {
                 _isExecuting.value = false
             }
         }
     }
 
-    fun runSingleCommand(arg: String) {
+    fun runStartFakeDetached(context: Context = getApplication()) {
+        runStartFake(context)
+    }
+
+    fun readDetachedLog() {
         if (_isExecuting.value) {
             addLog("[WARN] Process execution already in progress.")
             return
@@ -247,11 +297,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
         viewModelScope.launch {
             _isExecuting.value = true
-            addLog("Triggered single command (/data/local/tmp/fps $arg)...")
+            try {
+                ShellExecutionManager.readDetachedLog().collect { logLine ->
+                    addLog(logLine)
+                }
+            } catch (e: Exception) {
+                Log.e("MainViewModel", "Error reading detached log", e)
+                addLog("[ERROR] Failed to read log: ${e.message}")
+            } finally {
+                _isExecuting.value = false
+            }
+        }
+    }
+
+    fun runSingleCommand(arg: String, context: Context = getApplication()) {
+        if (_isExecuting.value) {
+            addLog("[WARN] Process execution already in progress.")
+            return
+        }
+
+        viewModelScope.launch {
+            _isExecuting.value = true
+            addLog("Triggered single command (auto-selected binary $arg)...")
 
             try {
-                ShellExecutionManager.runSingleCommand(arg).collect { logLine ->
+                ShellExecutionManager.runSingleCommand(context, arg).collect { logLine ->
                     addLog(logLine)
+                }
+                BinaryDeployer.lastSelection?.let {
+                    _deviceInfo.value = DeviceInfo(it.kernelRelease, it.profileLabel)
                 }
             } catch (e: Exception) {
                 Log.e("MainViewModel", "Error running single command $arg", e)

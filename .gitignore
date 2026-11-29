@@ -1,41 +1,70 @@
-# Gradle
+# ---------------------------------------------------------------------------
+# Gradle / build system
+# ---------------------------------------------------------------------------
 .gradle/
 **/build/
-local.properties
 .kotlin/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
 
+# ---------------------------------------------------------------------------
 # Android build outputs
+# ---------------------------------------------------------------------------
 *.apk
 *.aab
 *.ap_
 *.dex
 *.class
-captures/
-.externalNativeBuild/
-.cxx/
-
-# Android Studio / IntelliJ
-*.iml
-.idea/caches/
-.idea/libraries/
-.idea/modules.xml
-.idea/workspace.xml
-.idea/navEditor.xml
-.idea/assetWizardSettings.xml
-.idea/deploymentTargetSelector.xml
-.idea/deviceManager.xml
-
-# Native and compiler outputs
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
 *.hprof
 *.jfr
 
-# Logs and temporary files
-*.log
-*.tmp
+# Keep the published release artifact
+!release/*.apk
+
+# ---------------------------------------------------------------------------
+# Signing material (never commit)
+# ---------------------------------------------------------------------------
+*.jks
+*.keystore
+*.p12
+*.pfx
+keystore.properties
+signing.properties
+
+# ---------------------------------------------------------------------------
+# Android Studio / IntelliJ
+# ---------------------------------------------------------------------------
+.idea/
+*.iml
+*.ipr
+*.iws
+out/
+
+# ---------------------------------------------------------------------------
+# Other IDEs / editors
+# ---------------------------------------------------------------------------
+.vscode/
+.fleet/
 *.swp
 *.swo
+*~
 
+# ---------------------------------------------------------------------------
+# JVM crash dumps and logs
+# ---------------------------------------------------------------------------
+hs_err_pid*.log
+replay_pid*.log
+java_pid*.hprof
+*.log
+*.tmp
+
+# ---------------------------------------------------------------------------
 # OS-generated files
+# ---------------------------------------------------------------------------
 .DS_Store
 Thumbs.db
 desktop.ini

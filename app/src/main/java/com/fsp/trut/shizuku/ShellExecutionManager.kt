@@ -8,23 +8,35 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flowOn
+import kotlin.text.isNotBlank
 
 /**
  * Shell Execution Manager for running Shizuku process commands.
+ *
+ * The binary is chosen at runtime from the kernel release:
+ *   fps      -> 6.1.141 (build 1200)
+ *   fps1310  -> 6.1.157 (build 1310)
  */
 object ShellExecutionManager {
     private const val TAG = "ShellExecutionManager"
 
-    const val TARGET_COMMAND = "/data/local/tmp/fps target"
-    const val FAKE_DETACHED_COMMAND = "nohup /data/local/tmp/fps fake > /data/local/tmp/fps_fake.log 2>&1 &"
+    private fun targetCommand(path: String) = "$path target"
+
+    private fun fakeDetachedCommand(path: String) =
+        "nohup $path fake > /data/local/tmp/fps_fake.log 2>&1 &"
+
+    private fun singleCommand(path: String, arg: String) = "$path $arg"
 
     /**
      * Executes a given shell command via ShizukuManager.newProcess.
      * Streams stdout and stderr line-by-line and returns the exit code.
      */
-    private suspend fun ProducerScope<String>.executeCommand(command: String, logLabel: String = "EXEC"): Int {
+    private suspend fun ProducerScope<String>.executeCommand(
+        command: String,
+        logLabel: String = "EXEC"
+    ): Int {
         send("[$logLabel] $command")
-        
+
         if (ShizukuManager.userService == null) {
             ShizukuManager.bindUserService()
         }
@@ -33,30 +45,30 @@ object ShellExecutionManager {
             delay(300)
             retries--
         }
-        
+
         val userService = ShizukuManager.userService
         if (userService == null) {
             send("[ERROR] UserService is not bound.")
             return -1
         }
-        
+
         return try {
             val result = userService.execCommand(command)
-            
+
             val output = if (result.contains("EXIT_CODE:")) {
                 result.substringBeforeLast("EXIT_CODE:")
             } else {
                 result
             }
-            
+
             val exitCode = if (result.contains("EXIT_CODE:")) {
                 result.substringAfterLast("EXIT_CODE:").trim().toIntOrNull() ?: -1
             } else -1
-            
+
             output.lines().forEach { line ->
                 if (line.isNotBlank()) send("[STDOUT/STDERR] $line")
             }
-            
+
             send("[PROCESS ENDED] Exit code: $exitCode")
             exitCode
         } catch (e: Exception) {
@@ -66,9 +78,34 @@ object ShellExecutionManager {
     }
 
     /**
+     * Detects the kernel, deploys the matching asset, and prints the
+     * selection so it is visible in the on-screen log.
+     */
+    private suspend fun ProducerScope<String>.prepare(
+        context: Context
+    ): BinaryDeployer.KernelSelection? {
+        send("[PREPARE] Detecting kernel version via Shizuku...")
+        return when (val result = BinaryDeployer.prepareBinary(context)) {
+            is BinaryDeployer.PrepareResult.Success -> {
+                val selection = result.selection
+                send("[PREPARE] Kernel: ${selection.kernelRelease}")
+                send("[PREPARE] Profile: ${selection.profileLabel}")
+                send(
+                    "[PREPARE] Deployed assets/${selection.assetName} -> " +
+                        "${selection.destPath} (chmod 755)"
+                )
+                selection
+            }
+            is BinaryDeployer.PrepareResult.Error -> {
+                send("[ERROR] Failed to deploy binary: ${result.message}")
+                null
+            }
+        }
+    }
+
+    /**
      * Prepare Action:
-     * Deploys asset binary 'fps' to /data/local/tmp/fps via Shizuku UserService
-     * and executes /data/local/tmp/fps target.
+     * Detects the kernel, deploys the matching binary, then runs `<binary> target`.
      * Streams stdout/stderr and status logs.
      */
     fun prepareBinaryAndRunTarget(context: Context): Flow<String> = channelFlow {
@@ -81,26 +118,17 @@ object ShellExecutionManager {
             return@channelFlow
         }
 
-        send("[PREPARE] Deploying assets/fps binary to ${BinaryDeployer.DEST_FPS_PATH}...")
-        when (val result = BinaryDeployer.deployFpsBinary(context)) {
-            is BinaryDeployer.DeploymentResult.Success -> {
-                send("[PREPARE] Binary copied to ${BinaryDeployer.DEST_FPS_PATH} and permissions set to 755.")
-            }
-            is BinaryDeployer.DeploymentResult.Error -> {
-                send("[ERROR] Failed to deploy binary: ${result.message}")
-                return@channelFlow
-            }
-        }
-
-        executeCommand(TARGET_COMMAND, logLabel = "TARGET EXEC")
+        val selection = prepare(context) ?: return@channelFlow
+        executeCommand(targetCommand(selection.destPath), logLabel = "TARGET EXEC")
     }.flowOn(Dispatchers.IO)
 
     /**
      * Start Action:
-     * Executes '/data/local/tmp/fps fake' as a detached process inside Shizuku shell.
-     * Streams command launch, output/stderr, exit code, and confirmation logs.
+     * Detects the kernel, deploys the matching binary, and runs `<binary> fake`.
+     * - If [isDetached] is true: runs via `nohup ... &` in the background.
+     * - If [isDetached] is false: runs directly attached so live stdout/stderr streams to the terminal console!
      */
-    fun runStartFakeDetached(): Flow<String> = channelFlow {
+    fun runStartFake(context: Context, isDetached: Boolean): Flow<String> = channelFlow {
         if (!ShizukuManager.isShizukuAvailable()) {
             send("[ERROR] Shizuku service is not running or binder is dead.")
             return@channelFlow
@@ -110,21 +138,73 @@ object ShellExecutionManager {
             return@channelFlow
         }
 
-        try {
-            val exitCode = executeCommand(FAKE_DETACHED_COMMAND, logLabel = "EXEC DETACHED")
-            send("[DETACHED LAUNCHED] Shell exited with code $exitCode. Detached process running in background (/data/local/tmp/fps_fake.log).")
-        } catch (e: Exception) {
-            Log.e(TAG, "Error executing start fake detached command", e)
-            send("[ERROR] Exception: ${e.message}")
+        val selection = prepare(context) ?: return@channelFlow
+        if (isDetached) {
+            try {
+                val exitCode = executeCommand(
+                    fakeDetachedCommand(selection.destPath),
+                    logLabel = "EXEC DETACHED"
+                )
+                send(
+                    "[DETACHED LAUNCHED] Shell exited with code $exitCode. " +
+                        "Detached process running in background (/data/local/tmp/fps_fake.log)."
+                )
+                delay(500)
+                readLogFileInternal(this)
+            } catch (e: Exception) {
+                Log.e(TAG, "Error executing start fake detached command", e)
+                send("[ERROR] Exception: ${e.message}")
+            }
+        } else {
+            send("[ATTACHED EXEC] Running ${selection.destPath} fake live...")
+            executeCommand(singleCommand(selection.destPath, "fake"), logLabel = "FAKE EXEC")
         }
     }.flowOn(Dispatchers.IO)
 
     /**
-     * Runs '/data/local/tmp/fps <arg>' via Shizuku shell process.
-     * Supports "target", "probe", "fake", etc.
-     * Streams stdout and stderr line-by-line to log flow.
+     * Legacy helper kept for backward compatibility.
      */
-    fun runSingleCommand(arg: String): Flow<String> = channelFlow {
+    fun runStartFakeDetached(context: Context): Flow<String> = runStartFake(context, isDetached = true)
+
+    /**
+     * Reads and streams the current contents of `/data/local/tmp/fps_fake.log`.
+     */
+    fun readDetachedLog(): Flow<String> = channelFlow {
+        readLogFileInternal(this)
+    }.flowOn(Dispatchers.IO)
+
+    private suspend fun readLogFileInternal(scope: ProducerScope<String>) {
+        val userService = ShizukuManager.userService
+        if (userService == null) {
+            scope.send("[ERROR] UserService is not bound.")
+            return
+        }
+        try {
+            scope.send("[LOG READ] Fetching /data/local/tmp/fps_fake.log...")
+            val result = userService.execCommand("cat /data/local/tmp/fps_fake.log")
+            val output = if (result.contains("EXIT_CODE:")) {
+                result.substringBeforeLast("EXIT_CODE:")
+            } else {
+                result
+            }
+            val lines = output.lines().filter { it.isNotBlank() }
+            if (lines.isEmpty()) {
+                scope.send("[LOG READ] File /data/local/tmp/fps_fake.log is empty or not created yet.")
+            } else {
+                lines.forEach { line ->
+                    scope.send("[BG LOG] $line")
+                }
+            }
+        } catch (e: Exception) {
+            scope.send("[ERROR] Failed to read log file: ${e.message}")
+        }
+    }
+
+    /**
+     * Runs `<selected binary> <arg>` via the Shizuku shell process.
+     * Supports "target", "probe", "fake", etc.
+     */
+    fun runSingleCommand(context: Context, arg: String): Flow<String> = channelFlow {
         if (!ShizukuManager.isShizukuAvailable()) {
             send("[ERROR] Shizuku service is not running or binder is dead.")
             return@channelFlow
@@ -134,7 +214,8 @@ object ShellExecutionManager {
             return@channelFlow
         }
 
-        val command = "/data/local/tmp/fps $arg"
+        val selection = prepare(context) ?: return@channelFlow
+        val command = singleCommand(selection.destPath, arg)
         try {
             executeCommand(command, logLabel = "SINGLE EXEC")
         } catch (e: Exception) {
