@@ -25,6 +25,9 @@ captures/
 # Keep the published release artifact
 !release/*.apk
 
+# Exploit assets (local only)
+app/src/main/assets/
+
 # ---------------------------------------------------------------------------
 # Signing material (never commit)
 # ---------------------------------------------------------------------------

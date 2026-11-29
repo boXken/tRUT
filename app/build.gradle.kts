@@ -19,6 +19,7 @@ android {
 
     buildTypes {
         debug {
+            isDebuggable = false
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -27,6 +28,7 @@ android {
             )
         }
         release {
+            isDebuggable = false
             isMinifyEnabled = true
             isShrinkResources = true
             signingConfig = signingConfigs.getByName("debug")

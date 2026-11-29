@@ -163,9 +163,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun toggleDetachedMode() {
-        _isDetachedMode.update { !it }
-        val modeStr = if (_isDetachedMode.value) "Detached (Background nohup)" else "Attached (Live Terminal Console)"
-        addLog("Start mode toggled to $modeStr")
+        setDetachedMode(!_isDetachedMode.value)
+    }
+
+    fun setDetachedMode(enabled: Boolean) {
+        if (_isDetachedMode.value == enabled) return
+        _isDetachedMode.value = enabled
+        val modeStr = if (enabled) "Detached (Background nohup)" else "Attached (Live Terminal Console)"
+        addLog("Start mode set to $modeStr")
     }
 
     fun updateShizukuPermissionState() {
