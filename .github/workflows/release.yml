@@ -1,0 +1,32 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Publish GitHub release with APK
+        uses: softprops/action-gh-release@v2
+        with:
+          name: tRUT ${{ github.ref_name }}
+          files: release/tRUT-v1.0.apk
+          generate_release_notes: true
+          body: |
+            Signed release build of tRUT.
+
+            - Package: `com.fsp.trut`
+            - Version: `1.0` (versionCode 1)
+            - Min SDK: 29 / Target SDK: 35
+            - Supported kernels: `6.1.141` (.1200) and `6.1.157` (.1310)
+
+            See the [README](https://github.com/${{ github.repository }}#readme) for setup and usage.
