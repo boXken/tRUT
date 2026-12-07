@@ -41,7 +41,7 @@ data class MainUiState(
     val binaryDeploymentState: BinaryDeploymentStatus = BinaryDeploymentStatus.NotDeployed,
     val isExecuting: Boolean = false,
     val isDebugEnabled: Boolean = false,
-    val isDetachedMode: Boolean = false,
+    val isDetachedMode: Boolean = true,
     val logs: List<String> = emptyList(),
     val kernelRelease: String = "unknown",
     val selectedProfile: String = "auto",
@@ -76,7 +76,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _isDebugEnabled = MutableStateFlow(false)
     val isDebugEnabled: StateFlow<Boolean> = _isDebugEnabled.asStateFlow()
 
-    private val _isDetachedMode = MutableStateFlow(false)
+    private val _isDetachedMode = MutableStateFlow(true)
     val isDetachedMode: StateFlow<Boolean> = _isDetachedMode.asStateFlow()
 
     private val _logs = MutableStateFlow<List<String>>(emptyList())

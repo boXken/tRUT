@@ -13,9 +13,9 @@ import kotlin.text.isNotBlank
 /**
  * Shell Execution Manager for running Shizuku process commands.
  *
- * The binary is chosen at runtime from the kernel release:
- *   fps      -> 6.1.141 (build 1200)
- *   fps1310  -> 6.1.157 (build 1310)
+ * A single triple-profile binary (fps1320) is deployed for every supported
+ * kernel and auto-selects its profile from `uname -r` at startup:
+ *   6.1.141 (build 1200), 6.1.157 (build 1310), 6.1.157 (build 1320)
  */
 object ShellExecutionManager {
     private const val TAG = "ShellExecutionManager"

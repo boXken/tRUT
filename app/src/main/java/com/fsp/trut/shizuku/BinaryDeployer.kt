@@ -7,26 +7,27 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /**
- * Deploys the exploit binary that matches the running kernel.
+ * Deploys the exploit binary for the running kernel.
  *
- * Two assets are shipped:
- *   fps      -> build 1200, Linux 6.1.141-android14-11-o-gf61012bbfa24
- *   fps1310  -> build 1310, Linux 6.1.157-android14-11-o-g00d81d97d759
+ * A single asset is shipped:
+ *   fps1320 -> triple-profile binary covering
+ *              build 1200, Linux 6.1.141-android14-11-o-gf61012bbfa24
+ *              build 1310, Linux 6.1.157-android14-11-o-g00d81d97d759
+ *              build 1320, Linux 6.1.157-android14-11-o-g81a959b30460
  *
  * The kernel release is read with `uname -r` through the Shizuku user
- * service, so the app always runs the binary built for that kernel.
+ * service. The binary itself also auto-selects its profile from `uname -r`,
+ * so the app only needs to know which label to display.
  */
 object BinaryDeployer {
     private const val TAG = "BinaryDeployer"
 
-    const val ASSET_FPS_NAME = "fps"
-    const val DEST_FPS_PATH = "/data/local/tmp/fps"
-
-    const val ASSET_FPS_1310_NAME = "fps1310"
-    const val DEST_FPS_1310_PATH = "/data/local/tmp/fps1310"
+    const val ASSET_FPS_NAME = "fps1320"
+    const val DEST_FPS_PATH = "/data/local/tmp/fps1320"
 
     private const val KERNEL_1200_TAG = "6.1.141-android14-11-o-gf61012bbfa24"
     private const val KERNEL_1310_TAG = "6.1.157-android14-11-o-g00d81d97d759"
+    private const val KERNEL_1320_TAG = "6.1.157-android14-11-o-g81a959b30460"
 
     data class KernelSelection(
         val kernelRelease: String,
@@ -91,32 +92,24 @@ object BinaryDeployer {
             return@withContext null
         }
 
-        val selection = when {
-            release.contains(KERNEL_1310_TAG) -> KernelSelection(
-                kernelRelease = release,
-                assetName = ASSET_FPS_1310_NAME,
-                destPath = DEST_FPS_1310_PATH,
-                profileLabel = "gt6t-1310",
-            )
-            release.contains(KERNEL_1200_TAG) -> KernelSelection(
-                kernelRelease = release,
-                assetName = ASSET_FPS_NAME,
-                destPath = DEST_FPS_PATH,
-                profileLabel = "gt6t-1200",
-            )
+        val profileLabel = when {
+            release.contains(KERNEL_1320_TAG) -> "gt6t-1320"
+            release.contains(KERNEL_1310_TAG) -> "gt6t-1310"
+            release.contains(KERNEL_1200_TAG) -> "gt6t-1200"
             else -> {
-                // Unknown build: the 1310 binary is dual-profile and will
-                // print a clear "unsupported kernel" message instead of
-                // silently doing the wrong thing.
-                Log.w(TAG, "Unknown kernel '$release'; defaulting to fps1310")
-                KernelSelection(
-                    kernelRelease = release,
-                    assetName = ASSET_FPS_1310_NAME,
-                    destPath = DEST_FPS_1310_PATH,
-                    profileLabel = "unknown (fps1310 fallback)",
-                )
+                // The binary is triple-profile and prints a clear
+                // "unsupported kernel" message instead of silently doing
+                // the wrong thing.
+                Log.w(TAG, "Unknown kernel '$release'; triple-profile binary will reject it safely")
+                "unknown (fps1320 triple-profile)"
             }
         }
+        val selection = KernelSelection(
+            kernelRelease = release,
+            assetName = ASSET_FPS_NAME,
+            destPath = DEST_FPS_PATH,
+            profileLabel = profileLabel,
+        )
         lastSelection = selection
         Log.i(TAG, "kernel=$release -> ${selection.assetName} (${selection.profileLabel})")
         selection

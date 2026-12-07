@@ -114,17 +114,22 @@ fun ToolsScreen(
                 ) {
                     SectionHeader(title = "Supported Kernels (Realme GT6T)")
                     KeyValueRow(
-                        label = "gt6t-1200 (fps)",
+                        label = "gt6t-1200",
                         value = "6.1.141-android14-11-o",
                         monospaceValue = true
                     )
                     KeyValueRow(
-                        label = "gt6t-1310 (fps1310)",
+                        label = "gt6t-1310",
+                        value = "6.1.157-android14-11-o",
+                        monospaceValue = true
+                    )
+                    KeyValueRow(
+                        label = "gt6t-1320",
                         value = "6.1.157-android14-11-o",
                         monospaceValue = true
                     )
                     Text(
-                        text = "Unrecognized kernels fall back to dual-profile fps1310, which exits safely without touching the kernel.",
+                        text = "One triple-profile fps1320 binary covers all three builds. Unrecognized kernels are rejected safely without touching the kernel.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

@@ -280,7 +280,7 @@ private fun ExecutionCard(
                     enabled = !isExecuting
                 ) {
                     Text(
-                        text = "Live Stream",
+                        text = "Live",
                         style = MaterialTheme.typography.labelMedium,
                         maxLines = 1,
                         softWrap = false
