@@ -4,10 +4,15 @@ A small Android front-end that drives the **CVE-2026-98260** POSIX CPU-timer
 local privilege-escalation PoC on the **Realme GT6T**.
 
 The exploit itself lives in the backend repository
-([`timerROOT_GT6T`](https://github.com/boXken/timerROOT_GT6T)); this app is only
-the controller. It deploys the correct prebuilt exploit binary for your kernel,
-runs it through **Shizuku** (shell UID), and streams the output to an on-screen
-console.
+([`timerROOT_GT6T/timer`](https://github.com/boXken/timerROOT_GT6T/tree/main/timer));
+this app is only the controller. It deploys the prebuilt exploit binary for your
+kernel, runs it through **Shizuku** (shell UID), and streams the output to an
+on-screen console.
+
+> **Note:** the C source and binary under `app/src/main/assets/` are **not
+> tracked** by this repository (see `.gitignore`). They come from
+> [`timerROOT_GT6T/timer`](https://github.com/boXken/timerROOT_GT6T/tree/main/timer)
+> — specifically `timer/gt6t_1320.c` / the AArch64 `fps1320` build.
 
 > ⚠️ **Research use only.** This is not a one-tap consumer root tool and not a
 > permanent root solution. Use it only on hardware you own or are explicitly
@@ -33,7 +38,7 @@ console.
 
 | Requirement | Notes |
 |---|---|
-| Realme GT6T | Kernel `6.1.141` (build .1200) or `6.1.157` (build .1310) |
+| Realme GT6T | Kernel `6.1.141` (build .1200) or `6.1.157` (build .1310 / .1320) |
 | Android 10+ | `minSdk 29` |
 | [Shizuku](https://shizuku.rikka.app/) | Installed, server started, permission granted to tRUT |
 | KernelSU (or a fork) | Installed so the late-load chain can hand off root |
@@ -44,7 +49,7 @@ console.
 
 The signed release APK is committed to this repository:
 
-**[⬇ tRUT-v1.0.apk](https://github.com/boXken/tRUT/raw/master/release/tRUT-v1.0.apk)**
+**[⬇ tRUT-v1.2.apk](https://github.com/boXken/tRUT/raw/master/release/tRUT-v1.2.apk)**
 
 Or build it yourself (see [Building](#building)).
 
@@ -81,18 +86,20 @@ to read `/data/local/tmp/fps_fake.log`.
 |---|---|---|
 | `gt6t-1200` | `6.1.141-android14-11-o-gf61012bbfa24` | 4K |
 | `gt6t-1310` | `6.1.157-android14-11-o-g00d81d97d759` | 4K |
+| `gt6t-1320` | `6.1.157-android14-11-o-g81a959b30460` | 4K |
 
-If the kernel release matches neither profile, the app falls back to the
-dual-profile `fps1310` binary, which prints a clear *unsupported kernel*
-message and exits without touching the kernel.
+If the kernel release matches none of these profiles, the triple-profile
+`fps1320` binary prints a clear *unsupported kernel* message and exits
+without touching the kernel.
 
 ---
 
 ## How it works
 
 1. `BinaryDeployer` reads `uname -r` through the Shizuku `UserService`.
-2. It picks the matching asset (`fps` for .1200, `fps1310` for .1310) and
-   writes it to `/data/local/tmp` with `chmod 755`.
+2. It deploys the single triple-profile asset (`fps1320`) to
+   `/data/local/tmp/fps1320` with `chmod 755`; the binary selects the matching
+   profile for .1200, .1310 or .1320 itself.
 3. `ShellExecutionManager` runs the binary as the **shell** user (`uid 2000`)
    and streams the output back to the UI.
 
@@ -107,10 +114,9 @@ documented in the backend repository.
 .
 ├── app/
 │   └── src/main/
-│       ├── assets/
-│       │   ├── fps          # exploit binary for kernel 6.1.141 (.1200)
-│       │   ├── fps1310      # exploit binary for kernel 6.1.157 (.1310)
-│       │   └── timer.c      # exploit source (reference)
+│       ├── assets/          # gitignored; fetched from timerROOT_GT6T/timer
+│       │   ├── fps1320      # triple-profile binary (.1200/.1310/.1320)
+│       │   └── timer.c      # local copy of timer/gt6t_1320.c
 │       ├── java/com/fsp/trut/
 │       │   ├── MainActivity.kt
 │       │   ├── shizuku/     # Shizuku manager, user service, deployer, executor
@@ -118,7 +124,7 @@ documented in the backend repository.
 │       └── aidl/            # IUserService
 ├── gradle/                  # wrapper + version catalog
 ├── release/
-│   └── tRUT-v1.0.apk        # signed release artifact
+│   └── tRUT-v1.2.apk        # signed release artifact
 └── README.md
 ```
 
@@ -162,6 +168,8 @@ The release APK is written to `app/build/outputs/apk/release/app-release.apk`.
   CVE-2026-98260 exploit (MIT).
 - **kpgc10kai** — Android porting work and the TimerRoot project.
 - **TimerRoot / aurora port** — timer LPE port and KernelSU late-load chain.
+- **[zenrgit](https://github.com/zenrgit)** — Realme GT6T `.1320` profile
+  offsets (ported from this repo); no other code.
 - **[Rikka](https://github.com/RikkaApps/Shizuku)** — Shizuku and Shizuku-API
   (Apache-2.0).
 - **KernelSU / KernelSU-Next** — late-load root path (GPL-2.0).

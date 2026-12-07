@@ -19,14 +19,14 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           name: tRUT ${{ github.ref_name }}
-          files: release/tRUT-v1.0.apk
+          files: release/tRUT-${{ github.ref_name }}.apk
           generate_release_notes: true
           body: |
             Signed release build of tRUT.
 
             - Package: `com.fsp.trut`
-            - Version: `1.0` (versionCode 1)
+            - Version: `${{ github.ref_name }}`
             - Min SDK: 29 / Target SDK: 35
-            - Supported kernels: `6.1.141` (.1200) and `6.1.157` (.1310)
+            - Supported kernels: `6.1.141` (.1200) and `6.1.157` (.1310/.1320)
 
             See the [README](https://github.com/${{ github.repository }}#readme) for setup and usage.
