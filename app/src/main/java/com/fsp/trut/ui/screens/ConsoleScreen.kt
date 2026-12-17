@@ -213,7 +213,7 @@ fun ConsoleScreen(
                             modifier = Modifier.size(32.dp)
                         )
                         Text(
-                            text = if (logs.isEmpty()) "No logs yet. Run Prepare or Start from Control."
+                            text = if (logs.isEmpty()) "No logs yet. Run Deploy or Start from Control."
                             else "No lines match the ${activeFilter.label} filter.",
                             fontFamily = FontFamily.Monospace,
                             fontSize = 12.sp,

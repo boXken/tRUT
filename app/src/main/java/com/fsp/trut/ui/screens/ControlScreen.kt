@@ -322,7 +322,7 @@ private fun ExecutionCard(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Prepare",
+                        text = "Deploy",
                         style = MaterialTheme.typography.labelLarge,
                         maxLines = 1,
                         softWrap = false

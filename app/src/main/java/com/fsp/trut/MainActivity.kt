@@ -347,7 +347,7 @@ private fun InstructionsDialog(onDismiss: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall
                 )
                 Text(
-                    text = "4. Tap Prepare once to deploy the kernel-matched binary.",
+                    text = "4. Tap Deploy once to push and verify the kernel-matched binary.",
                     style = MaterialTheme.typography.bodySmall
                 )
                 Text(

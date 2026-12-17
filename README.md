@@ -42,7 +42,7 @@ on-screen console.
 
 - **Kernel-aware binary selection** — reads `uname -r` through Shizuku and
   deploys the matching exploit build automatically.
-- **One-tap Prepare / Start** — pushes the binary to `/data/local/tmp` and
+- **One-tap Deploy / Start** — pushes the binary to `/data/local/tmp` and
   launches the fake-cred + KernelSU late-load chain.
 - **Live log console** — streams stdout/stderr, with a *Fetch Log File* button
   for the detached (`nohup`) run.
@@ -83,7 +83,7 @@ Or build it yourself (see [Building](#building)).
 1. Install **KernelSU** (or a fork).
 2. Install **Shizuku**, start its server, and grant **tRUT** permission.
 3. Open **tRUT** — the Shizuku status indicator should turn green.
-4. Tap **Prepare** and wait a second. This is only needed on first use; after
+4. Tap **Deploy** and wait a second. This is only needed on first use; after
    that you can go straight to **Start**.
 5. Tap **Start** and watch the log console:
    - If it reports **“base calibration failed”**, reboot the device and retry.

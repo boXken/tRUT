@@ -159,7 +159,7 @@ fun ToolsScreen(
                     SectionHeader(title = "Usage & Safety")
                     GuideStep("1", "Install KernelSU (or a fork) so late-load can hand off root.")
                     GuideStep("2", "Start the Shizuku server and grant tRUT permission.")
-                    GuideStep("3", "Tap Prepare once to deploy the matching binary to /data/local/tmp.")
+                    GuideStep("3", "Tap Deploy once to push the matching binary to /data/local/tmp.")
                     GuideStep("4", "Tap Start Exploit and monitor output in the Console tab.")
                     GuideStep("5", "If a plant fails, reboot to clean parked processes; never force-kill them.")
                 }
