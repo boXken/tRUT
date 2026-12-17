@@ -69,6 +69,11 @@ The signed release APK is committed to this repository:
 
 **[⬇ tRUT-v1.3.apk](https://github.com/boXken/tRUT/raw/master/release/tRUT-v1.3.apk)**
 
+**v1.3** adds **ColorOS 17** (`17.0.1.200`, kernel
+`6.1.157-android14-11-o-gfa18a61ca1b1`) support and switches to the
+quad-profile `gt6t_timer` binary (`gt6t-1200`, `gt6t-1310`, `gt6t-1320`,
+`gt6t-cos17`).
+
 Or build it yourself (see [Building](#building)).
 
 ---

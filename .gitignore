@@ -2,11 +2,8 @@
 # Gradle / build system
 # ---------------------------------------------------------------------------
 .gradle/
-**/.gradle/
 **/build/
-build/
 .kotlin/
-**/.kotlin/
 local.properties
 captures/
 .externalNativeBuild/
@@ -25,9 +22,8 @@ captures/
 *.hprof
 *.jfr
 
-# Keep published release artifacts
-!/release/
-!/release/*.apk
+# Keep the published release artifact
+!release/*.apk
 
 # Exploit assets (local only)
 app/src/main/assets/
@@ -46,7 +42,6 @@ signing.properties
 # Android Studio / IntelliJ
 # ---------------------------------------------------------------------------
 .idea/
-**/.idea/
 *.iml
 *.ipr
 *.iws
