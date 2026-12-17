@@ -13,17 +13,20 @@ import kotlin.text.isNotBlank
 /**
  * Shell Execution Manager for running Shizuku process commands.
  *
- * A single triple-profile binary (fps1320) is deployed for every supported
+ * A single quad-profile binary (gt6t_timer) is deployed for every supported
  * kernel and auto-selects its profile from `uname -r` at startup:
- *   6.1.141 (build 1200), 6.1.157 (build 1310), 6.1.157 (build 1320)
+ *   6.1.141 (build 1200), 6.1.157 (build 1310), 6.1.157 (build 1320),
+ *   6.1.157 (COS17 / 17.0.1.200)
  */
 object ShellExecutionManager {
     private const val TAG = "ShellExecutionManager"
 
+    private const val DETACHED_LOG_PATH = "/data/local/tmp/gt6t_fake.log"
+
     private fun targetCommand(path: String) = "$path target"
 
     private fun fakeDetachedCommand(path: String) =
-        "nohup $path fake > /data/local/tmp/fps_fake.log 2>&1 &"
+        "nohup $path fake > $DETACHED_LOG_PATH 2>&1 &"
 
     private fun singleCommand(path: String, arg: String) = "$path $arg"
 
@@ -147,7 +150,7 @@ object ShellExecutionManager {
                 )
                 send(
                     "[DETACHED LAUNCHED] Shell exited with code $exitCode. " +
-                        "Detached process running in background (/data/local/tmp/fps_fake.log)."
+                        "Detached process running in background ($DETACHED_LOG_PATH)."
                 )
                 delay(500)
                 readLogFileInternal(this)
@@ -167,7 +170,7 @@ object ShellExecutionManager {
     fun runStartFakeDetached(context: Context): Flow<String> = runStartFake(context, isDetached = true)
 
     /**
-     * Reads and streams the current contents of `/data/local/tmp/fps_fake.log`.
+     * Reads and streams the current contents of `/data/local/tmp/gt6t_fake.log`.
      */
     fun readDetachedLog(): Flow<String> = channelFlow {
         readLogFileInternal(this)
@@ -180,8 +183,8 @@ object ShellExecutionManager {
             return
         }
         try {
-            scope.send("[LOG READ] Fetching /data/local/tmp/fps_fake.log...")
-            val result = userService.execCommand("cat /data/local/tmp/fps_fake.log")
+            scope.send("[LOG READ] Fetching $DETACHED_LOG_PATH...")
+            val result = userService.execCommand("cat $DETACHED_LOG_PATH")
             val output = if (result.contains("EXIT_CODE:")) {
                 result.substringBeforeLast("EXIT_CODE:")
             } else {
@@ -189,7 +192,7 @@ object ShellExecutionManager {
             }
             val lines = output.lines().filter { it.isNotBlank() }
             if (lines.isEmpty()) {
-                scope.send("[LOG READ] File /data/local/tmp/fps_fake.log is empty or not created yet.")
+                scope.send("[LOG READ] File $DETACHED_LOG_PATH is empty or not created yet.")
             } else {
                 lines.forEach { line ->
                     scope.send("[BG LOG] $line")

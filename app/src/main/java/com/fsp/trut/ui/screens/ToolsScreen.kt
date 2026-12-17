@@ -128,8 +128,13 @@ fun ToolsScreen(
                         value = "6.1.157-android14-11-o",
                         monospaceValue = true
                     )
+                    KeyValueRow(
+                        label = "gt6t-cos17",
+                        value = "6.1.157-android14-11-o",
+                        monospaceValue = true
+                    )
                     Text(
-                        text = "One triple-profile fps1320 binary covers all three builds. Unrecognized kernels are rejected safely without touching the kernel.",
+                        text = "One quad-profile gt6t_timer binary covers all four builds, including ColorOS 17 (17.0.1.200). Unrecognized kernels are rejected safely without touching the kernel.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -264,7 +269,7 @@ private fun DiagnosticCommandRow(
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "fps $command",
+                text = "gt6t_timer $command",
                 style = MaterialTheme.typography.titleSmall.copy(fontFamily = FontFamily.Monospace),
                 fontWeight = FontWeight.SemiBold
             )

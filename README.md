@@ -12,7 +12,7 @@ on-screen console.
 > **Note:** the C source and binary under `app/src/main/assets/` are **not
 > tracked** by this repository (see `.gitignore`). They come from
 > [`timerROOT_GT6T/timer`](https://github.com/boXken/timerROOT_GT6T/tree/main/timer)
-> — specifically `timer/gt6t_1320.c` / the AArch64 `fps1320` build.
+> — specifically `timer/gt6t_timer.c` / the AArch64 `gt6t_timer` build.
 
 > ⚠️ **Research use only.** This is not a one-tap consumer root tool and not a
 > permanent root solution. Use it only on hardware you own or are explicitly
@@ -38,7 +38,7 @@ on-screen console.
 
 | Requirement | Notes |
 |---|---|
-| Realme GT6T | Kernel `6.1.141` (build .1200) or `6.1.157` (build .1310 / .1320) |
+| Realme GT6T | Kernel `6.1.141` (build .1200) or `6.1.157` (build .1310 / .1320 / COS17 17.0.1.200) |
 | Android 10+ | `minSdk 29` |
 | [Shizuku](https://shizuku.rikka.app/) | Installed, server started, permission granted to tRUT |
 | KernelSU (or a fork) | Installed so the late-load chain can hand off root |
@@ -49,7 +49,7 @@ on-screen console.
 
 The signed release APK is committed to this repository:
 
-**[⬇ tRUT-v1.2.apk](https://github.com/boXken/tRUT/raw/master/release/tRUT-v1.2.apk)**
+**[⬇ tRUT-v1.3.apk](https://github.com/boXken/tRUT/raw/master/release/tRUT-v1.3.apk)**
 
 Or build it yourself (see [Building](#building)).
 
@@ -71,12 +71,12 @@ Or build it yourself (see [Building](#building)).
 
 | Button | Runs | Purpose |
 |---|---|---|
-| **Target** | `fps target` | Detect kernel, print profile and timer site. No writes. |
-| **Probe** | `fps probe` | Run the page-type probe only. |
-| **Fake** | `fps fake` | Full fake-cred + KernelSU late-load chain. |
+| **Target** | `gt6t_timer target` | Detect kernel, print profile and timer site. No writes. |
+| **Probe** | `gt6t_timer probe` | Run the page-type probe only. |
+| **Fake** | `gt6t_timer fake` | Full fake-cred + KernelSU late-load chain. |
 
 Enable **Detached mode** to run `fake` via `nohup` and use **Fetch Log File**
-to read `/data/local/tmp/fps_fake.log`.
+to read `/data/local/tmp/gt6t_fake.log`.
 
 ---
 
@@ -87,9 +87,10 @@ to read `/data/local/tmp/fps_fake.log`.
 | `gt6t-1200` | `6.1.141-android14-11-o-gf61012bbfa24` | 4K |
 | `gt6t-1310` | `6.1.157-android14-11-o-g00d81d97d759` | 4K |
 | `gt6t-1320` | `6.1.157-android14-11-o-g81a959b30460` | 4K |
+| `gt6t-cos17` | `6.1.157-android14-11-o-gfa18a61ca1b1` (ColorOS 17 / 17.0.1.200) | 4K |
 
-If the kernel release matches none of these profiles, the triple-profile
-`fps1320` binary prints a clear *unsupported kernel* message and exits
+If the kernel release matches none of these profiles, the quad-profile
+`gt6t_timer` binary prints a clear *unsupported kernel* message and exits
 without touching the kernel.
 
 ---
@@ -97,9 +98,9 @@ without touching the kernel.
 ## How it works
 
 1. `BinaryDeployer` reads `uname -r` through the Shizuku `UserService`.
-2. It deploys the single triple-profile asset (`fps1320`) to
-   `/data/local/tmp/fps1320` with `chmod 755`; the binary selects the matching
-   profile for .1200, .1310 or .1320 itself.
+2. It deploys the single quad-profile asset (`gt6t_timer`) to
+   `/data/local/tmp/gt6t_timer` with `chmod 755`; the binary selects the
+   matching profile for .1200, .1310, .1320 or COS17 itself.
 3. `ShellExecutionManager` runs the binary as the **shell** user (`uid 2000`)
    and streams the output back to the UI.
 
@@ -115,8 +116,8 @@ documented in the backend repository.
 ├── app/
 │   └── src/main/
 │       ├── assets/          # gitignored; fetched from timerROOT_GT6T/timer
-│       │   ├── fps1320      # triple-profile binary (.1200/.1310/.1320)
-│       │   └── timer.c      # local copy of timer/gt6t_1320.c
+│       │   ├── gt6t_timer    # quad-profile binary (.1200/.1310/.1320/COS17)
+│       │   └── gt6t_timer.c  # local copy of timer/gt6t_timer.c
 │       ├── java/com/fsp/trut/
 │       │   ├── MainActivity.kt
 │       │   ├── shizuku/     # Shizuku manager, user service, deployer, executor
@@ -124,7 +125,7 @@ documented in the backend repository.
 │       └── aidl/            # IUserService
 ├── gradle/                  # wrapper + version catalog
 ├── release/
-│   └── tRUT-v1.2.apk        # signed release artifact
+│   └── tRUT-v1.3.apk        # signed release artifact
 └── README.md
 ```
 

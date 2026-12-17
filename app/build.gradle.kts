@@ -11,8 +11,8 @@ android {
         applicationId = "com.fsp.trut"
         minSdk = 29
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.2"
+        versionCode = 3
+        versionName = "1.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -102,7 +102,7 @@ tasks.register<Copy>("copyReleaseApk") {
     from(layout.buildDirectory.dir("outputs/apk/release"))
     include("app-release.apk")
     into(rootProject.layout.projectDirectory.dir("release"))
-    rename("app-release.apk", "tRUT-v1.2.apk")
+    rename("app-release.apk", "tRUT-v1.3.apk")
 }
 
 afterEvaluate {

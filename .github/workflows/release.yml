@@ -27,6 +27,6 @@ jobs:
             - Package: `com.fsp.trut`
             - Version: `${{ github.ref_name }}`
             - Min SDK: 29 / Target SDK: 35
-            - Supported kernels: `6.1.141` (.1200) and `6.1.157` (.1310/.1320)
+            - Supported kernels: `6.1.141` (.1200) and `6.1.157` (.1310/.1320/COS17 17.0.1.200)
 
             See the [README](https://github.com/${{ github.repository }}#readme) for setup and usage.
