@@ -10,9 +10,27 @@ kernel, runs it through **Shizuku** (shell UID), and streams the output to an
 on-screen console.
 
 > **Note:** the C source and binary under `app/src/main/assets/` are **not
-> tracked** by this repository (see `.gitignore`). They come from
-> [`timerROOT_GT6T/timer`](https://github.com/boXken/timerROOT_GT6T/tree/main/timer)
-> — specifically `timer/gt6t_timer.c` / the AArch64 `gt6t_timer` build.
+> tracked** by this repository (see `.gitignore`). They mirror
+> [`boXken/timerROOT_GT6T`](https://github.com/boXken/timerROOT_GT6T):
+>
+> | Asset | Mirror of | Notes |
+> |---|---|---|
+> | `app/src/main/assets/gt6t_timer.c` | [`timer/gt6t_timer.c`](https://github.com/boXken/timerROOT_GT6T/blob/a6fb3cf385323e477765006ee3640a6a6957a4f0/timer/gt6t_timer.c) | Byte-identical copy (commit `a6fb3cf`, SHA-256 `9F8B36FC114C617806BECB4FB9881408232F49600D94E095BBD887A6F8B16358`) |
+> | `app/src/main/assets/gt6t_timer` | Built from `timer/gt6t_timer.c` | AArch64 PIE built with the NDK command below (SHA-256 `D3FB9FBA066A75AA8FADADE9A041CC1A974158D4EF57E36F237CFA6D64197248`) |
+>
+> Rebuild the asset from the backend source:
+>
+> ```bash
+> $NDK/toolchains/llvm/prebuilt/<host>/bin/clang \
+>   --target=aarch64-linux-android21 \
+>   -O2 -Wall -Wno-unused-result -pthread \
+>   gt6t_timer.c -o app/src/main/assets/gt6t_timer
+> cp gt6t_timer.c app/src/main/assets/gt6t_timer.c
+> ```
+>
+> The source repo is `https://github.com/boXken/timerROOT_GT6T`
+> (`timer/gt6t_timer.c`, commit `a6fb3cf`); the binary is built from that
+> source.
 
 > ⚠️ **Research use only.** This is not a one-tap consumer root tool and not a
 > permanent root solution. Use it only on hardware you own or are explicitly
