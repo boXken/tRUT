@@ -193,7 +193,7 @@ The release APK is written to `app/build/outputs/apk/release/app-release.apk`.
 - **kpgc10kai** — Android porting work and the TimerRoot project.
 - **TimerRoot / aurora port** — timer LPE port and KernelSU late-load chain.
 - **[zenrgit](https://github.com/zenrgit)** — Realme GT6T `.1320` profile
-  offsets (ported from this repo); no other code.
+  offsets
 - **[Rikka](https://github.com/RikkaApps/Shizuku)** — Shizuku and Shizuku-API
   (Apache-2.0).
 - **KernelSU / KernelSU-Next** — late-load root path (GPL-2.0).
