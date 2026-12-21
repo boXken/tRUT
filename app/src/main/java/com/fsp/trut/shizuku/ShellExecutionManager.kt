@@ -2,13 +2,13 @@ package com.fsp.trut.shizuku
 
 import android.content.Context
 import android.util.Log
+import com.fsp.trut.IUserService
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flowOn
-import kotlin.text.isNotBlank
+import kotlinx.coroutines.withContext
 
 /**
  * Shell Execution Manager for running Shizuku process commands.
@@ -21,25 +21,25 @@ import kotlin.text.isNotBlank
 object ShellExecutionManager {
     private const val TAG = "ShellExecutionManager"
 
-    private const val DETACHED_LOG_PATH = "/data/local/tmp/gt6t_fake.log"
+    const val DETACHED_LOG_PATH = "/data/local/tmp/gt6t_fake.log"
+    private const val STREAM_POLL_INTERVAL_MS = 150L
 
-    private fun targetCommand(path: String) = "$path target"
+    sealed class EnsureBinaryResult {
+        data class Skipped(val selection: BinaryDeployer.KernelSelection) : EnsureBinaryResult()
+        data class Deployed(val selection: BinaryDeployer.KernelSelection) : EnsureBinaryResult()
+        data class Error(val message: String) : EnsureBinaryResult()
+    }
 
-    private fun fakeDetachedCommand(path: String) =
-        "nohup $path fake > $DETACHED_LOG_PATH 2>&1 &"
+    sealed class StreamEvent {
+        data class Line(val text: String) : StreamEvent()
+        data class Finished(val exitCode: Int) : StreamEvent()
+        data class Failed(val message: String) : StreamEvent()
+    }
 
-    private fun singleCommand(path: String, arg: String) = "$path $arg"
-
-    /**
-     * Executes a given shell command via ShizukuManager.newProcess.
-     * Streams stdout and stderr line-by-line and returns the exit code.
-     */
-    private suspend fun ProducerScope<String>.executeCommand(
-        command: String,
-        logLabel: String = "EXEC"
-    ): Int {
-        send("[$logLabel] $command")
-
+    private suspend fun ensureUserService(): IUserService? {
+        if (!ShizukuManager.isShizukuAvailable() || !ShizukuManager.hasPermission()) {
+            return null
+        }
         if (ShizukuManager.userService == null) {
             ShizukuManager.bindUserService()
         }
@@ -48,182 +48,131 @@ object ShellExecutionManager {
             delay(300)
             retries--
         }
-
-        val userService = ShizukuManager.userService
-        if (userService == null) {
-            send("[ERROR] UserService is not bound.")
-            return -1
-        }
-
-        return try {
-            val result = userService.execCommand(command)
-
-            val output = if (result.contains("EXIT_CODE:")) {
-                result.substringBeforeLast("EXIT_CODE:")
-            } else {
-                result
-            }
-
-            val exitCode = if (result.contains("EXIT_CODE:")) {
-                result.substringAfterLast("EXIT_CODE:").trim().toIntOrNull() ?: -1
-            } else -1
-
-            output.lines().forEach { line ->
-                if (line.isNotBlank()) send("[STDOUT/STDERR] $line")
-            }
-
-            send("[PROCESS ENDED] Exit code: $exitCode")
-            exitCode
-        } catch (e: Exception) {
-            send("[ERROR] ${e.message}")
-            -1
-        }
+        return ShizukuManager.userService
     }
 
     /**
-     * Detects the kernel, deploys the matching asset, and prints the
-     * selection so it is visible in the on-screen log.
+     * Checks whether the binary is already executable at its destination path.
+     * If so, skips copying; otherwise deploys it via Shizuku UserService.
      */
-    private suspend fun ProducerScope<String>.prepare(
-        context: Context
-    ): BinaryDeployer.KernelSelection? {
-        send("[PREPARE] Detecting kernel version via Shizuku...")
-        return when (val result = BinaryDeployer.prepareBinary(context)) {
-            is BinaryDeployer.PrepareResult.Success -> {
-                val selection = result.selection
-                send("[PREPARE] Kernel: ${selection.kernelRelease}")
-                send("[PREPARE] Profile: ${selection.profileLabel}")
-                send(
-                    "[PREPARE] Deployed assets/${selection.assetName} -> " +
-                        "${selection.destPath} (chmod 755)"
-                )
-                selection
+    suspend fun ensureBinaryDeployed(context: Context): EnsureBinaryResult =
+        withContext(Dispatchers.IO) {
+            if (!ShizukuManager.isShizukuAvailable()) {
+                return@withContext EnsureBinaryResult.Error("Shizuku service is not running.")
             }
-            is BinaryDeployer.PrepareResult.Error -> {
-                send("[ERROR] Failed to deploy binary: ${result.message}")
-                null
+            if (!ShizukuManager.hasPermission()) {
+                return@withContext EnsureBinaryResult.Error("Shizuku permission not granted.")
+            }
+
+            val selection = BinaryDeployer.selectBinaryForDevice()
+            if (selection != null && BinaryDeployer.isBinaryDeployed(selection.destPath)) {
+                return@withContext EnsureBinaryResult.Skipped(selection)
+            }
+
+            when (val result = BinaryDeployer.prepareBinary(context)) {
+                is BinaryDeployer.PrepareResult.Success -> EnsureBinaryResult.Deployed(result.selection)
+                is BinaryDeployer.PrepareResult.Error -> EnsureBinaryResult.Error(result.message)
             }
         }
-    }
 
     /**
-     * Prepare Action:
-     * Detects the kernel, deploys the matching binary, then runs `<binary> target`.
-     * Streams stdout/stderr and status logs.
+     * Truncates any previous detached log and launches `<binary> fake` via nohup.
+     * Uses a non-blocking launcher so inherited FDs from the parked child never
+     * hang the Shizuku shell call.
      */
-    fun prepareBinaryAndRunTarget(context: Context): Flow<String> = channelFlow {
-        if (!ShizukuManager.isShizukuAvailable()) {
-            send("[ERROR] Shizuku service is not running or binder is dead.")
-            return@channelFlow
-        }
-        if (!ShizukuManager.hasPermission()) {
-            send("[ERROR] Shizuku permission not granted.")
-            return@channelFlow
-        }
-
-        val selection = prepare(context) ?: return@channelFlow
-        executeCommand(targetCommand(selection.destPath), logLabel = "TARGET EXEC")
-    }.flowOn(Dispatchers.IO)
-
-    /**
-     * Start Action:
-     * Detects the kernel, deploys the matching binary, and runs `<binary> fake`.
-     * - If [isDetached] is true: runs via `nohup ... &` in the background.
-     * - If [isDetached] is false: runs directly attached so live stdout/stderr streams to the terminal console!
-     */
-    fun runStartFake(context: Context, isDetached: Boolean): Flow<String> = channelFlow {
-        if (!ShizukuManager.isShizukuAvailable()) {
-            send("[ERROR] Shizuku service is not running or binder is dead.")
-            return@channelFlow
-        }
-        if (!ShizukuManager.hasPermission()) {
-            send("[ERROR] Shizuku permission not granted.")
-            return@channelFlow
-        }
-
-        val selection = prepare(context) ?: return@channelFlow
-        if (isDetached) {
-            try {
-                val exitCode = executeCommand(
-                    fakeDetachedCommand(selection.destPath),
-                    logLabel = "EXEC DETACHED"
-                )
-                send(
-                    "[DETACHED LAUNCHED] Shell exited with code $exitCode. " +
-                        "Detached process running in background ($DETACHED_LOG_PATH)."
-                )
-                delay(500)
-                readLogFileInternal(this)
-            } catch (e: Exception) {
-                Log.e(TAG, "Error executing start fake detached command", e)
-                send("[ERROR] Exception: ${e.message}")
-            }
-        } else {
-            send("[ATTACHED EXEC] Running ${selection.destPath} fake live...")
-            executeCommand(singleCommand(selection.destPath, "fake"), logLabel = "FAKE EXEC")
-        }
-    }.flowOn(Dispatchers.IO)
-
-    /**
-     * Legacy helper kept for backward compatibility.
-     */
-    fun runStartFakeDetached(context: Context): Flow<String> = runStartFake(context, isDetached = true)
-
-    /**
-     * Reads and streams the current contents of `/data/local/tmp/gt6t_fake.log`.
-     */
-    fun readDetachedLog(): Flow<String> = channelFlow {
-        readLogFileInternal(this)
-    }.flowOn(Dispatchers.IO)
-
-    private suspend fun readLogFileInternal(scope: ProducerScope<String>) {
-        val userService = ShizukuManager.userService
-        if (userService == null) {
-            scope.send("[ERROR] UserService is not bound.")
-            return
-        }
+    suspend fun launchDetachedFake(destPath: String): Result<Int> = withContext(Dispatchers.IO) {
+        val userService = ensureUserService()
+            ?: return@withContext Result.failure(IllegalStateException("UserService is not bound."))
         try {
-            scope.send("[LOG READ] Fetching $DETACHED_LOG_PATH...")
-            val result = userService.execCommand("cat $DETACHED_LOG_PATH")
+            // Truncate old log synchronously (returns immediately)
+            userService.execCommand(": > $DETACHED_LOG_PATH")
+
+            // Launch detached without blocking on child FDs/pipe EOF
+            val command = "nohup $destPath fake </dev/null >$DETACHED_LOG_PATH 2>&1 &"
+            val started = userService.startProcess("detached-fake-launcher", command)
+            if (started) {
+                Result.success(0)
+            } else {
+                Result.failure(IllegalStateException("Failed to launch detached shell process"))
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error launching detached fake", e)
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * Reads non-blank lines from `/data/local/tmp/gt6t_fake.log` for incremental polling.
+     * Returns `null` if UserService is unbound or the read fails.
+     */
+    suspend fun fetchDetachedLogLines(): List<String>? = withContext(Dispatchers.IO) {
+        val userService = ShizukuManager.userService ?: return@withContext null
+        try {
+            val result = userService.execCommand("cat $DETACHED_LOG_PATH 2>/dev/null")
             val output = if (result.contains("EXIT_CODE:")) {
                 result.substringBeforeLast("EXIT_CODE:")
             } else {
                 result
             }
-            val lines = output.lines().filter { it.isNotBlank() }
-            if (lines.isEmpty()) {
-                scope.send("[LOG READ] File $DETACHED_LOG_PATH is empty or not created yet.")
-            } else {
-                lines.forEach { line ->
-                    scope.send("[BG LOG] $line")
+            output.lines().filter { it.isNotBlank() }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error polling detached log", e)
+            null
+        }
+    }
+
+    /**
+     * Starts a killable shell command under [sessionId] and emits stdout/stderr
+     * lines incrementally until it finishes or the collector is cancelled.
+     */
+    fun streamCommand(sessionId: String, command: String): Flow<StreamEvent> = channelFlow {
+        val userService = ensureUserService()
+        if (userService == null) {
+            send(StreamEvent.Failed("UserService is not bound."))
+            return@channelFlow
+        }
+
+        val started = try {
+            userService.startProcess(sessionId, command)
+        } catch (e: Exception) {
+            send(StreamEvent.Failed("Failed to start process: ${e.message}"))
+            return@channelFlow
+        }
+        if (!started) {
+            send(StreamEvent.Failed("Failed to start shell process."))
+            return@channelFlow
+        }
+
+        while (true) {
+            val chunk = runCatching { userService.readProcessOutput(sessionId) }.getOrDefault("")
+            if (chunk.isNotEmpty()) {
+                chunk.lines().forEach { line ->
+                    if (line.isNotBlank()) send(StreamEvent.Line(line))
                 }
             }
-        } catch (e: Exception) {
-            scope.send("[ERROR] Failed to read log file: ${e.message}")
-        }
-    }
-
-    /**
-     * Runs `<selected binary> <arg>` via the Shizuku shell process.
-     * Supports "target", "probe", "fake", etc.
-     */
-    fun runSingleCommand(context: Context, arg: String): Flow<String> = channelFlow {
-        if (!ShizukuManager.isShizukuAvailable()) {
-            send("[ERROR] Shizuku service is not running or binder is dead.")
-            return@channelFlow
-        }
-        if (!ShizukuManager.hasPermission()) {
-            send("[ERROR] Shizuku permission not granted.")
-            return@channelFlow
-        }
-
-        val selection = prepare(context) ?: return@channelFlow
-        val command = singleCommand(selection.destPath, arg)
-        try {
-            executeCommand(command, logLabel = "SINGLE EXEC")
-        } catch (e: Exception) {
-            Log.e(TAG, "Error executing single command: $command", e)
-            send("[ERROR] Exception: ${e.message}")
+            val running = runCatching { userService.isProcessRunning(sessionId) }.getOrDefault(false)
+            if (!running) {
+                // Final drain after exit
+                val tail = runCatching { userService.readProcessOutput(sessionId) }.getOrDefault("")
+                if (tail.isNotEmpty()) {
+                    tail.lines().forEach { line ->
+                        if (line.isNotBlank()) send(StreamEvent.Line(line))
+                    }
+                }
+                val exitCode = runCatching { userService.getProcessExitCode(sessionId) }.getOrDefault(-1)
+                send(StreamEvent.Finished(exitCode))
+                return@channelFlow
+            }
+            delay(STREAM_POLL_INTERVAL_MS)
         }
     }.flowOn(Dispatchers.IO)
+
+    /**
+     * Forcibly terminates the running process associated with [sessionId].
+     */
+    suspend fun killSession(sessionId: String) = withContext(Dispatchers.IO) {
+        val userService = ShizukuManager.userService ?: return@withContext
+        runCatching { userService.killProcess(sessionId) }
+            .onFailure { Log.e(TAG, "Failed to kill session $sessionId", it) }
+    }
 }

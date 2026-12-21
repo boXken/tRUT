@@ -116,17 +116,22 @@ fun KeyValueRow(
 
 fun resolveLogLineColor(logLine: String): Color {
     return when {
+        logLine.startsWith("---") -> TrutColors.TerminalMuted
         logLine.contains("[ERROR]", ignoreCase = true) ||
-            logLine.contains("[STDERR]", ignoreCase = true) -> TrutColors.TerminalRed
+            logLine.contains("[STDERR]", ignoreCase = true) ||
+            logLine.contains("base calibration failed", ignoreCase = true) ||
+            logLine.contains("reboot before retrying", ignoreCase = true) ||
+            logLine.endsWith("FAIL", ignoreCase = true) ||
+            logLine.startsWith("Failed in", ignoreCase = true) ||
+            logLine.startsWith("Process stuck", ignoreCase = true) -> TrutColors.TerminalRed
         logLine.contains("[WARN]", ignoreCase = true) -> TrutColors.TerminalYellow
-        logLine.contains("[PREPARE]", ignoreCase = true) ||
-            logLine.contains("[DETACHED", ignoreCase = true) ||
-            logLine.contains("[PROCESS ENDED]", ignoreCase = true) -> TrutColors.TerminalPurple
-        logLine.contains("[STDOUT", ignoreCase = true) ||
+        logLine.endsWith("SKIPPED", ignoreCase = true) -> TrutColors.TerminalCyan
+        logLine.endsWith("OK", ignoreCase = true) ||
+            logLine.startsWith("Success in", ignoreCase = true) ||
+            logLine.contains("[STDOUT", ignoreCase = true) ||
             logLine.contains("GRANTED", ignoreCase = true) ||
             logLine.contains("successful", ignoreCase = true) -> TrutColors.TerminalGreen
-        logLine.contains("[LOG READ]", ignoreCase = true) ||
-            logLine.contains("[BG LOG]", ignoreCase = true) -> TrutColors.TerminalCyan
+        logLine.startsWith("[exit ", ignoreCase = true) -> TrutColors.TerminalPurple
         else -> TrutColors.TerminalText
     }
 }
@@ -143,6 +148,7 @@ fun LogLineText(
         fontSize = fontSizeSp.sp,
         lineHeight = (fontSizeSp + 5).sp,
         color = resolveLogLineColor(logLine),
+        softWrap = true,
         modifier = modifier
     )
 }
