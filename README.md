@@ -3,30 +3,14 @@
 A small Android front-end that drives the **CVE-2026-98260** POSIX CPU-timer
 local privilege-escalation PoC on the **Realme GT6T**.
 
-The exploit itself lives in the backend repository
-([`timerROOT_GT6T/timer`](https://github.com/boXken/timerROOT_GT6T/tree/main/timer));
+The exploit itself lives in the backend repositor
 this app is only the controller. It deploys the prebuilt exploit binary for your
 kernel, runs it through **Shizuku** (shell UID), and streams the output to an
 on-screen console.
 
 > **Note:** the C source and binary under `app/src/main/assets/` are **not
-> tracked** by this repository (see `.gitignore`). They mirror
-> [`boXken/timerROOT_GT6T`](https://github.com/boXken/timerROOT_GT6T):
->
->
-> Rebuild the asset from the backend source:
->
-> ```bash
-> $NDK/toolchains/llvm/prebuilt/<host>/bin/clang \
->   --target=aarch64-linux-android21 \
->   -O2 -Wall -Wno-unused-result -pthread \
->   gt6t_timer.c -o app/src/main/assets/gt6t_timer
-> cp gt6t_timer.c app/src/main/assets/gt6t_timer.c
-> ```
->
-> The source repo is `https://github.com/boXken/timerROOT_GT6T`
-> (`timer/gt6t_timer.c`, commit `a6fb3cf`); the binary is built from that
-> source.
+> tracked** by this repository 
+
 
 > ⚠️ **Research use only.** This is not a one-tap consumer root tool and not a
 > permanent root solution. Use it only on hardware you own or are explicitly
@@ -63,7 +47,7 @@ on-screen console.
 
 The signed release APK is committed to this repository:
 
-**[⬇ tRUT-v1.4.apk](https://github.com/boXken/tRUT/blob/master/release/tRUT-v1.4.apk)**
+**[⬇ tRUT-v1.4.apk](https://github.com/boXken/tRUT/raw/master/release/tRUT-v1.4.apk)**
 
 **v1.3** adds **ColorOS 17** (`17.0.1.200`, kernel
 `6.1.157-android14-11-o-gfa18a61ca1b1`) support and switches to the
