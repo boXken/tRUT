@@ -13,10 +13,6 @@ on-screen console.
 > tracked** by this repository (see `.gitignore`). They mirror
 > [`boXken/timerROOT_GT6T`](https://github.com/boXken/timerROOT_GT6T):
 >
-> | Asset | Mirror of | Notes |
-> |---|---|---|
-> | `app/src/main/assets/gt6t_timer.c` | [`timer/gt6t_timer.c`](https://github.com/boXken/timerROOT_GT6T/blob/a6fb3cf385323e477765006ee3640a6a6957a4f0/timer/gt6t_timer.c) | Byte-identical copy (commit `a6fb3cf`, SHA-256 `9F8B36FC114C617806BECB4FB9881408232F49600D94E095BBD887A6F8B16358`) |
-> | `app/src/main/assets/gt6t_timer` | Built from `timer/gt6t_timer.c` | AArch64 PIE built with the NDK command below (SHA-256 `D3FB9FBA066A75AA8FADADE9A041CC1A974158D4EF57E36F237CFA6D64197248`) |
 >
 > Rebuild the asset from the backend source:
 >
@@ -67,7 +63,7 @@ on-screen console.
 
 The signed release APK is committed to this repository:
 
-**[⬇ tRUT-v1.3.apk](https://github.com/boXken/tRUT/raw/master/release/tRUT-v1.3.apk)**
+**[⬇ tRUT-v1.4.apk](https://github.com/boXken/tRUT/blob/master/release/tRUT-v1.4.apk)**
 
 **v1.3** adds **ColorOS 17** (`17.0.1.200`, kernel
 `6.1.157-android14-11-o-gfa18a61ca1b1`) support and switches to the
