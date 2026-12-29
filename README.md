@@ -161,8 +161,8 @@ The release APK is written to `app/build/outputs/apk/release/app-release.apk`.
 - A failed plant leaves a stale timerqueue node. The exploit **parks** instead
   of reaping it; **do not kill the parked process**.
 - **Reboot** is the only clean way to remove parked processes and unload
-  KernelSU. SELinux stays permissive until the next reboot.
-- Back up important data before testing.
+  KernelSU/the root.
+- Back up important data before testing is always advisable
 
 ---
 
